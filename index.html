@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Globus Stock">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Globus Stock</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg:#f7f8fa; --panel:#fff; --ink:#111; --muted:#70757a; --line:#e5e7eb;
+  --accent:#0b5fa5; --accent2:#eaf4fb; --good:#176b45; --warn:#9b6100; --sidebar:#111;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#202124}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:var(--sidebar);padding:22px 16px;color:#fff;position:sticky;top:0;height:100vh}
+.logo{background:#fff;border-radius:12px;padding:13px;margin-bottom:26px}
+.logo img{display:block;width:100%;height:auto}
+.nav button{width:100%;border:0;background:transparent;color:#bfc4ca;text-align:left;padding:12px 13px;border-radius:9px;margin:3px 0;font-size:14px;cursor:pointer}
+.nav button.active,.nav button:hover{background:#272727;color:#fff}
+main{padding:30px 34px}
+.page{display:none} .page.active{display:block}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:22px}
+h1{margin:0;font-size:29px;letter-spacing:-.03em;color:#111}
+.sub{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.5}
+.pill{background:#fff;border:1px solid var(--line);padding:8px 12px;border-radius:999px;font-size:12px}
+.grid{display:grid;gap:14px} .metrics{grid-template-columns:repeat(3,1fr)}
+.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px}
+.metric-label{font-size:12px;color:var(--muted)} .metric{font-size:25px;font-weight:800;margin-top:6px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:5px;margin-bottom:16px}
+.tabs button{border:1px solid var(--line);background:#fff;padding:9px 12px;border-radius:999px;font-size:12px;white-space:nowrap;cursor:pointer}
+.tabs button.active{background:#111;color:#fff;border-color:#111}
+.product-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.product-tabs button{border:0;background:#f0f1f3;padding:8px 10px;border-radius:8px;font-size:12px;cursor:pointer}
+.product-tabs button.active{background:var(--accent2);color:var(--accent);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:10px 9px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{background:#fafafa;color:var(--muted);font-weight:650;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.table-wrap{overflow:auto}
+.stock-panel{display:none} .stock-panel.active{display:block}
+.product-panel{display:none} .product-panel.active{display:block}
+.search{display:flex;gap:8px;margin-bottom:13px}
+.search input{width:300px;max-width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit}
+.upload{border:1.5px dashed #b8bdc4;border-radius:14px;padding:34px;text-align:center;background:#fbfbfb;cursor:pointer}
+.upload strong{display:block;margin-bottom:6px} .upload small{color:var(--muted)}
+.notice{margin-top:12px;padding:11px 12px;border-radius:10px;background:var(--accent2);color:#355c75;font-size:12px;line-height:1.5}
+.filemeta{margin-top:12px;font-size:12px;color:#444}
+.btn{border:0;background:#111;color:#fff;border-radius:9px;padding:10px 13px;font:inherit;font-size:13px;cursor:pointer}
+.btn.secondary{background:#fff;color:#222;border:1px solid var(--line)}
+.summary{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;margin-top:14px}
+.big-number{font-size:32px;font-weight:800}
+.muted{color:var(--muted)}
+.badge{display:inline-block;padding:4px 7px;border-radius:999px;font-size:10px;font-weight:750;background:#eef7f2;color:var(--good)}
+.badge.warn{background:#fff4df;color:var(--warn)}
+#uploadMsg{margin-top:12px;font-size:12px}
+
+.reminder-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.reminder-form{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px}
+.reminder-form input,.reminder-form select,.reminder-form textarea{
+  width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 11px;font:inherit;background:#fff
+}
+.reminder-form textarea{grid-column:1/-1;min-height:72px;resize:vertical}
+.field label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:5px}
+.task-list{display:grid;gap:9px}
+.task-card{border:1px solid var(--line);border-radius:12px;padding:13px 14px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+.task-card.done{opacity:.58;background:#fafafa}
+.task-title{font-size:13px;font-weight:750;margin-bottom:5px}
+.task-meta{font-size:11px;color:var(--muted);line-height:1.55}
+.task-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mini-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 9px;font-size:11px;cursor:pointer}
+.mini-btn.primary{background:#111;color:#fff;border-color:#111}
+.mini-btn.whatsapp{background:#eef9f2;color:#176b45;border-color:#cde9d8}
+.reminder-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.reminder-stat{border:1px solid var(--line);border-radius:12px;padding:13px;background:#fff}
+.reminder-stat b{font-size:22px;display:block;margin-top:3px}
+.whatsapp-note{padding:12px 13px;border-radius:11px;background:#eef9f2;border:1px solid #cee9d8;color:#285d43;font-size:12px;line-height:1.5;margin-top:12px}
+.empty-state{text-align:center;color:var(--muted);font-size:12px;padding:26px}
+@media(max-width:950px){.reminder-form{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.reminder-form,.reminder-stats{grid-template-columns:1fr}.task-card{grid-template-columns:1fr}.task-actions{justify-content:flex-start}}
+
+
+/* Payments */
+
+.outstanding-upload{border:1.5px dashed #c7cbd1;background:#fafafa;border-radius:12px;padding:14px;margin:10px 0 16px}
+.outstanding-upload-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+.pay-tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.pay-tab{border:1px solid var(--line);background:#fff;padding:8px 12px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer}
+.pay-tab.active{background:#111;color:#fff;border-color:#111}
+.pay-pane{display:none}
+.pay-pane.active{display:block}
+.outstanding-tabs{display:flex;gap:7px;margin:12px 0}
+.outstanding-tab{border:1px solid var(--line);background:#fff;padding:7px 11px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer}
+.outstanding-tab.active{background:#111;color:#fff;border-color:#111}
+.outstanding-pane{display:none}
+.outstanding-pane.active{display:block}
+.payment-form{display:grid;grid-template-columns:1fr 1fr 1.4fr 1fr auto;gap:8px;align-items:end;margin:12px 0 14px}
+.payment-form input{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;background:#fff}
+.pay-total{display:flex;justify-content:flex-end;margin-top:10px;font-size:12px}
+.pay-total strong{font-size:15px;margin-left:8px}
+.mis-note{font-size:11px;color:var(--muted);margin:3px 0 12px}
+.mis-table{min-width:1250px}
+.mis-table.import{min-width:2050px}
+.mis-table th{white-space:nowrap}
+.mis-table td{vertical-align:top}
+.source-chip{display:inline-flex;align-items:center;padding:5px 8px;border:1px solid var(--line);border-radius:999px;font-size:10px;color:var(--muted);background:#fff}
+@media(max-width:900px){.payment-form{grid-template-columns:1fr 1fr}.payment-form .btn{width:100%}}
+@media(max-width:600px){.payment-form{grid-template-columns:1fr}}
+
+
+/* Dashboard finance/licence attention */
+.compliance-badge{display:inline-block;padding:4px 7px;border-radius:999px;font-size:10px;font-weight:750}
+.dashboard-attention{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;margin-top:14px}
+.dashboard-table{max-height:330px;overflow:auto}
+.attention-count{font-size:10px;border:1px solid var(--line);border-radius:999px;padding:5px 8px;color:var(--muted);background:#fff}
+.status-expired{background:#fdecec;color:#b42318}
+.status-renew{background:#fff4df;color:#9b6100}
+.status-active{background:#e9f7ef;color:#176b45}
+
+/* Licences */
+.licence-form{display:grid;grid-template-columns:1.6fr 1fr 1.4fr auto;gap:9px;align-items:end}
+.licence-form input{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 11px;font:inherit;background:#fff}
+.licence-file-box{border:1.5px dashed #c7cbd1;border-radius:11px;padding:10px 12px;background:#fafafa;cursor:pointer;min-height:40px;display:flex;align-items:center}
+.licence-file-box small{color:var(--muted)}
+.licence-note{margin-top:10px;font-size:11px;color:var(--muted)}
+@media(max-width:950px){.dashboard-attention{grid-template-columns:1fr}.licence-form{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.licence-form{grid-template-columns:1fr}}
+
+
+.dashboard-brand{display:flex;align-items:center;gap:14px}
+.dashboard-brand-logo{width:118px;max-width:28vw;height:auto;display:block;flex:0 0 auto}
+@media(max-width:600px){.dashboard-brand{align-items:flex-start}.dashboard-brand-logo{width:92px}}
+
+
+/* Compliance */
+.compliance-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.compliance-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px}
+.compliance-stat b{display:block;font-size:22px;margin-top:4px}
+.compliance-form{display:grid;grid-template-columns:1.8fr 1fr 1fr 1fr;gap:10px}
+.compliance-form input,.compliance-form select,.compliance-form textarea{
+  width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 11px;font:inherit;background:#fff
+}
+.compliance-form textarea{grid-column:1/-1;min-height:68px;resize:vertical}
+.compliance-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.compliance-upload{border:1.5px dashed #c7cbd1;border-radius:12px;padding:16px;background:#fafafa;margin-top:12px}
+.compliance-upload-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.compliance-badge{display:inline-block;padding:4px 7px;border-radius:999px;font-size:10px;font-weight:750}
+.compliance-badge.pending{background:#fff4df;color:#9b6100}
+.compliance-badge.progress{background:#eaf4fb;color:#0b5fa5}
+.compliance-badge.completed{background:#e9f7ef;color:#176b45}
+.compliance-badge.overdue{background:#fdecec;color:#b42318}
+.priority-critical{font-weight:800;color:#b42318}
+.priority-high{font-weight:750;color:#9b6100}
+@media(max-width:950px){.compliance-form,.compliance-stats{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.compliance-form,.compliance-stats{grid-template-columns:1fr}}
+
+@media(max-width:850px){
+ .app{grid-template-columns:1fr} aside{position:relative;height:auto}
+ .nav{display:flex;overflow:auto} .nav button{width:auto;white-space:nowrap}
+ main{padding:20px 14px} .metrics,.summary{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="logo"><img src="data:image/webp;base64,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" alt="Globus Pharma Chem"></div>
+  <div class="nav">
+    <button class="active" data-page="dashboard">Dashboard</button>
+    <button data-page="upload">Upload Daily Stock</button>
+    <button data-page="stock">Stock</button>
+    <button data-page="reminders">Reminders</button>
+    <button data-page="payments">Payments</button>
+    <button data-page="licences">Licences</button>
+    <button data-page="compliance">Compliance</button>
+  </div>
+</aside>
+
+<main>
+<section id="dashboard" class="page active">
+  <div class="top">
+    <div class="dashboard-brand">
+      <img class="dashboard-brand-logo" src="data:image/webp;base64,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" alt="Globus Pharma Chem">
+      <div><h1>Daily Stock</h1><div class="sub">Simple operational view based on the existing daily stock sheet.</div></div>
+    </div>
+    <div class="pill">Report model: 07 Aug 2026</div>
+  </div>
+  <div class="grid metrics">
+    <div class="card"><div class="metric-label">Paracetamol Closing Stock</div><div class="metric">110,025</div><div class="sub">Total across PPPL / SEL</div></div>
+    <div class="card"><div class="metric-label">Diclofenac Sodium</div><div class="metric">41,225</div><div class="sub">Closing finished stock</div></div>
+    <div class="card"><div class="metric-label">Chlorzoxazone</div><div class="metric">3,725</div><div class="sub">Closing finished stock</div></div>
+  </div>
+  <div class="summary">
+    <div class="card">
+      <strong>What needs attention</strong>
+      <div class="sub">Purchase orders and material in transit are kept inside Stock so there are fewer screens to manage.</div>
+      <div class="table-wrap" style="margin-top:12px">
+        <table>
+          <thead><tr><th>Item</th><th>Position</th></tr></thead>
+          <tbody>
+            <tr><td>2,6 DCP</td><td><span class="badge">16 MT in transit</span></td></tr>
+            <tr><td>AA – Para Products PO</td><td><span class="badge warn">80,000 balance</span></td></tr>
+            <tr><td>CSL – Sara Exports PO</td><td><span class="badge warn">99,022 balance</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <strong>Daily flow</strong>
+      <div class="sub" style="margin-top:8px">1. Upload the stock Excel.<br>2. Review it.<br>3. Stock screen updates.<br><br>Stock, reminders and payments stay in one simple internal app.</div>
+    </div>
+  </div>
+
+  <div class="dashboard-attention">
+    <div class="card">
+      <div class="reminder-head">
+        <div>
+          <strong>Outstanding Bills</strong>
+          <div class="sub">Bills appearing in the latest uploaded party-wise outstanding statement.</div>
+        </div>
+        <span class="attention-count" id="dashOutstandingCount">0 bills</span>
+      </div>
+      <div class="table-wrap dashboard-table">
+        <table>
+          <thead><tr><th>Bill</th><th>Party</th><th>Amount</th><th>Due</th></tr></thead>
+          <tbody id="dashOutstandingBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="reminder-head">
+        <div>
+          <strong>Licences to Renew</strong>
+          <div class="sub">Expired licences and licences expiring within 60 days.</div>
+        </div>
+        <span class="attention-count" id="dashLicenceCount">0</span>
+      </div>
+      <div class="table-wrap dashboard-table">
+        <table>
+          <thead><tr><th>Licence</th><th>Expiry</th><th>Status</th></tr></thead>
+          <tbody id="dashLicenceBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<section id="upload" class="page">
+  <div class="top"><div><h1>Upload Daily Stock</h1><div class="sub">Use the same Excel report your team already prepares.</div></div></div>
+  <div class="card">
+    <div id="drop" class="upload">
+      <strong>Choose today's Excel stock report</strong>
+      <small>.xlsx, .xls or .csv</small>
+      <div class="filemeta" id="filemeta"></div>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv" style="display:none">
+    </div>
+    <div id="uploadMsg"></div>
+    <div class="notice">
+      This version can read the workbook and show its sheets. Because the sample you supplied is a scan rather than the original Excel file, the final automatic importer should be calibrated once against one real .xlsx file from this exact template.
+    </div>
+  </div>
+</section>
+
+<section id="stock" class="page">
+  <div class="top"><div><h1>Stock</h1><div class="sub">Structured to match the daily report instead of a generic inventory system.</div></div></div>
+
+  <div class="tabs" id="stockTabs">
+    <button class="active" data-stock="raw">Raw Materials</button>
+    <button data-stock="finished">Finished Stock</button>
+    <button data-stock="po">Purchase Orders</button>
+    <button data-stock="transit">In Transit</button>
+  </div>
+
+  <div id="raw" class="stock-panel active">
+    <div class="card">
+      <div class="product-tabs" id="productTabs"></div>
+      <div class="search"><input id="rawSearch" placeholder="Search material..."></div>
+      <div id="productPanels"></div>
+    </div>
+  </div>
+
+  <div id="finished" class="stock-panel">
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Product</th><th>Opening</th><th>Day Prod</th><th>Till Date Prod</th><th>Day Sale</th><th>Till Date Sale</th><th>Closing</th></tr></thead>
+          <tbody id="finishedBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="po" class="stock-panel">
+    <div class="card">
+      <div class="search"><input id="poSearch" placeholder="Search party, product or PO..."></div>
+      <div class="table-wrap">
+        <table id="poTable">
+          <thead><tr><th>Company</th><th>Party</th><th>PO No.</th><th>Date</th><th>Product</th><th>PO Qty</th><th>Received</th><th>Balance</th><th>Rate</th></tr></thead>
+          <tbody id="poBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="transit" class="stock-panel">
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Company</th><th>Product</th><th>Qty</th><th>Firm</th></tr></thead>
+          <tbody id="transitBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="reminders" class="page">
+  <div class="top">
+    <div>
+      <h1>Reminders</h1>
+      <div class="sub">The boss adds a task once. The responsible employee receives the individual WhatsApp reminder.</div>
+    </div>
+    <div class="pill">Individual accountability</div>
+  </div>
+
+  <div class="reminder-stats">
+    <div class="reminder-stat"><span class="metric-label">Pending</span><b id="pendingCount">0</b></div>
+    <div class="reminder-stat"><span class="metric-label">Due Today</span><b id="todayCount">0</b></div>
+    <div class="reminder-stat"><span class="metric-label">Completed</span><b id="doneCount">0</b></div>
+  </div>
+
+  <div class="card">
+    <div class="reminder-head">
+      <div>
+        <strong>Add Reminder</strong>
+        <div class="sub">Assign a task, deadline and WhatsApp reminder time.</div>
+      </div>
+    </div>
+
+    <div class="reminder-form">
+      <div class="field">
+        <label>Responsible Person</label>
+        <select id="rPerson">
+          <option value="">Choose person</option>
+          <option>Purchase Manager</option>
+          <option>Factory Manager</option>
+          <option>Production Manager</option>
+          <option>Store Manager</option>
+          <option>Accounts / Admin</option>
+          <option value="__custom">+ Add another person</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>WhatsApp Number</label>
+        <input id="rPhone" placeholder="+91 98XXXXXXXX">
+      </div>
+      <div class="field">
+        <label>Due Date</label>
+        <input id="rDueDate" type="date">
+      </div>
+      <div class="field">
+        <label>Reminder Time</label>
+        <input id="rTime" type="time" value="09:00">
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Task</label>
+        <textarea id="rTask" placeholder="e.g. Confirm delivery date for 2,6 DCP and update the boss."></textarea>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button class="btn" id="addReminderBtn">Add Reminder</button>
+      <button class="btn secondary" id="savePersonBtn">Save Person + Number</button>
+    </div>
+
+    <div class="whatsapp-note">
+      In the deployed version, reminders marked for a future time would be sent automatically through the official WhatsApp Business API even if this dashboard is closed. This Vercel version stores tasks in one shared cloud database. Automatic scheduled WhatsApp sending can be enabled through the official WhatsApp Business API.
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="reminder-head">
+      <div>
+        <strong>Task List</strong>
+        <div class="sub">Pending tasks stay visible until completed.</div>
+      </div>
+      <select id="taskFilter" style="border:1px solid var(--line);border-radius:9px;padding:8px 10px">
+        <option value="all">All</option>
+        <option value="pending">Pending</option>
+        <option value="done">Completed</option>
+      </select>
+    </div>
+    <div id="taskList" class="task-list"></div>
+  </div>
+</section>
+
+
+<section id="payments" class="page">
+  <div class="top">
+    <div>
+      <h1>Payments</h1>
+      <div class="sub">Outstanding balances plus export and import MIS.</div>
+    </div>
+    <div class="pill">Finance / MIS</div>
+  </div>
+
+  <div class="pay-tabs">
+    <button class="pay-tab active" data-paytab="outstanding">Party-wise Outstanding</button>
+    <button class="pay-tab" data-paytab="exportmis">Export MIS</button>
+    <button class="pay-tab" data-paytab="importmis">Import MIS</button>
+  </div>
+
+  <div id="pay-outstanding" class="pay-pane active">
+    <div class="card">
+      <div class="reminder-head">
+        <div>
+          <strong>Party-wise Outstanding</strong>
+          <div class="sub">Loaded from the current party-wise outstanding statement. Debtors and creditors stay separate.</div>
+        </div>
+      </div>
+
+      <div class="outstanding-tabs">
+        <button class="outstanding-tab active" data-otype="debtor">Debtors</button>
+        <button class="outstanding-tab" data-otype="creditor">Creditors</button>
+      </div>
+
+      <div class="outstanding-upload">
+        <div>
+          <strong>Upload Party-wise Outstanding Excel</strong>
+          <div class="sub">Upload the same outstanding workbook your office already uses. The importer reads the current PPPL, SARA and ACID sheets and ignores duplicate -1 sheets and TCS/TDS rows.</div>
+        </div>
+        <div class="outstanding-upload-actions">
+          <button class="btn secondary" id="outstandingUploadBtn">Upload Excel</button>
+                    <input id="outstandingFile" type="file" accept=".xlsx,.xls" style="display:none">
+        </div>
+        <div id="outstandingUploadMsg" class="sub" style="margin-top:8px"></div>
+      </div>
+
+      <div id="outstanding-debtor" class="outstanding-pane active">
+        <div class="payment-form">
+          <div class="field"><label>Date</label><input id="debtorDate" type="date"></div>
+          <div class="field"><label>Bill Number</label><input id="debtorBill" placeholder="Bill no."></div>
+          <div class="field"><label>Party Name</label><input id="debtorParty" placeholder="Party name"></div>
+          <div class="field"><label>Amount</label><input id="debtorAmount" type="number" step="0.01" placeholder="0.00"></div>
+          <button class="btn" id="addDebtorBtn">Add</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Bill Number</th><th>Party Name</th><th>Amount</th><th></th></tr></thead>
+            <tbody id="debtorBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="outstanding-creditor" class="outstanding-pane">
+        <div class="payment-form">
+          <div class="field"><label>Date</label><input id="creditorDate" type="date"></div>
+          <div class="field"><label>Bill Number</label><input id="creditorBill" placeholder="Bill no."></div>
+          <div class="field"><label>Party Name</label><input id="creditorParty" placeholder="Party name"></div>
+          <div class="field"><label>Amount</label><input id="creditorAmount" type="number" step="0.01" placeholder="0.00"></div>
+          <button class="btn" id="addCreditorBtn">Add</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Bill Number</th><th>Party Name</th><th>Amount</th><th></th></tr></thead>
+            <tbody id="creditorBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pay-exportmis" class="pay-pane">
+    <div class="card">
+      <div class="reminder-head">
+        <div>
+          <strong>Export MIS</strong>
+          <div class="sub">Current test view modelled on the uploaded EXPORTS MIS REPORT 2026-27.</div>
+        </div>
+        <span class="source-chip">25 Jul 2026 report</span>
+      </div>
+      <div class="mis-note">The table preserves the main fields and remarks used in the source MIS.</div>
+      <div class="table-wrap">
+        <table class="mis-table">
+          <thead>
+            <tr>
+              <th>Comp</th><th>Indent</th><th>Date</th><th>Consignee</th><th>Product</th>
+              <th>PO Qty</th><th>Rate</th><th>Dispatch</th><th>Dispatch Date</th><th>Returned</th>
+              <th>Bal Qty</th><th>Date</th><th>Sailing Dt</th><th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>SEL</td><td>24002141</td><td>25-03-2026</td><td>SHELYS PHARMA</td><td>PCM BP</td>
+              <td>1,12,000</td><td>4.95</td><td>56,000</td>
+              <td>23-04-2026 - 56 MT;<br>20/07/2026 - 56 MT</td><td>0</td><td>0</td><td></td><td>29-07-2026</td>
+              <td>PO received on 02/04/26; 56 MT sailed; LC against balance 56 MT received on 08/06/2026; second lot planned on 29/07/2026.</td>
+            </tr>
+            <tr>
+              <td>SEL</td><td>RM001/08384</td><td>23-Jul-2026</td><td>CUREX PHARMA</td><td>Paracetamol IP</td>
+              <td>2000 kg</td><td>360</td><td></td><td></td><td></td><td>2,000</td><td></td><td></td>
+              <td>PO received on 23/07/2026.</td>
+            </tr>
+            <tr>
+              <td>PPPL</td><td>CN26062026</td><td>26-06-2026</td><td>KPN PHARMA CO., LTD</td><td>PCM BP</td>
+              <td>17,000</td><td>4.1</td><td>17,000</td><td>Against invoice PARA/2026-27/100</td><td>0</td><td>0</td><td></td><td>26-Jul-26</td>
+              <td>PO received on 29/06/2026; dispatched against invoice PARA/2026-27/100 dated 11-07-2026.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="pay-importmis" class="pay-pane">
+    <div class="card">
+      <div class="reminder-head">
+        <div>
+          <strong>Import MIS</strong>
+          <div class="sub">Current test view modelled on the uploaded IMPORT STATUS report.</div>
+        </div>
+        <span class="source-chip">25 Jul 2026 report</span>
+      </div>
+      <div class="mis-note">Blank source fields remain blank rather than being inferred.</div>
+      <div class="table-wrap">
+        <table class="mis-table import">
+          <thead>
+            <tr>
+              <th>SC/PI No.</th><th>SC Dt.</th><th>Supplier Name</th><th>Product</th><th>Qty (MT)</th><th>Rate</th><th>Cur</th>
+              <th>PMT Term</th><th>Road</th><th>Port</th><th>Sea</th><th>Plan</th><th>ETD</th><th>ETD Status</th>
+              <th>ETA</th><th>Lot</th><th>NNDO</th><th>OD</th><th>Dispatch</th><th>Factory</th><th>NOC Received On</th><th>Free Till</th><th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>PDT/9893/2026</td><td>10-07-2026</td><td>TAIXING YANGZI</td><td>PAP</td><td>100</td><td>3470</td><td>$</td>
+              <td>DA120</td><td>0</td><td>0</td><td>0</td><td>100</td><td>28-07-2026</td><td></td><td></td><td>100</td>
+              <td></td><td></td><td></td><td></td><td></td><td></td>
+              <td>SC: 10-07-2026; planned on YZYD26134 - SXMUH26070367 - X-PRESS CAPELLA V.26004W, ETD 28/07/2026.</td>
+            </tr>
+            <tr>
+              <td>PDT/9893/2026</td><td>10-07-2026</td><td>TAIXING YANGZI</td><td>PAP</td><td>100</td><td>3470</td><td>$</td>
+              <td>DA120</td><td>0</td><td>0</td><td>0</td><td>100</td><td>10-08-2026</td><td></td><td></td><td>100</td>
+              <td></td><td></td><td></td><td></td><td></td><td></td>
+              <td>SC: 10-07-2026; plan awaited.</td>
+            </tr>
+            <tr>
+              <td>PDT/9892/2026</td><td>10-07-2026</td><td>TAIXING YANGZI</td><td>PAP</td><td>100</td><td>3470</td><td>$</td>
+              <td>DA120</td><td>0</td><td>0</td><td>0</td><td>100</td><td>28-07-2026</td><td></td><td></td><td>100</td>
+              <td></td><td></td><td></td><td></td><td></td><td></td>
+              <td>SC: 10-07-2026; planned on YZYD26133 - SXMUH26070366 - ONE MOTIVATOR V.0084W, ETD 28/07/2026.</td>
+            </tr>
+            <tr>
+              <td>PDT/9892/2026</td><td>10-07-2026</td><td>TAIXING YANGZI</td><td>PAP</td><td>100</td><td>3470</td><td>$</td>
+              <td>DA120</td><td>0</td><td>0</td><td>0</td><td>100</td><td>28-07-2026</td><td></td><td></td><td>100</td>
+              <td></td><td></td><td></td><td></td><td></td><td></td>
+              <td>SC: 10-07-2026; planned on YZYD26135 - SXPQH26074866 - KMTC DUBAI 2605W, ETD 28/07/2026.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section id="licences" class="page">
+  <div class="top">
+    <div>
+      <h1>Licences</h1>
+      <div class="sub">Store licence documents and track the dates they expire.</div>
+    </div>
+    <div class="pill">Renewal Tracker</div>
+  </div>
+
+  <div class="card">
+    <strong>Add Licence</strong>
+    <div class="sub">Upload the current licence copy and enter its expiry date.</div>
+
+    <div class="licence-form" style="margin-top:14px">
+      <div class="field">
+        <label>Licence Name</label>
+        <input id="licenceName" placeholder="e.g. Manufacturing Licence">
+      </div>
+      <div class="field">
+        <label>Expiry Date</label>
+        <input id="licenceExpiry" type="date">
+      </div>
+      <div class="field">
+        <label>Licence File</label>
+        <div id="licenceFileBox" class="licence-file-box">
+          <span id="licenceFileLabel"><small>Choose PDF or image</small></span>
+        </div>
+        <input id="licenceFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" style="display:none">
+      </div>
+      <button class="btn" id="addLicenceBtn">Add Licence</button>
+    </div>
+
+    <div class="licence-note">For this simple Vercel build, licence files up to 3 MB are stored with the shared database so both phones can open the same document.</div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="reminder-head">
+      <div>
+        <strong>Licence Register</strong>
+        <div class="sub">Sorted by expiry date so renewals are easy to see.</div>
+      </div>
+      <span class="attention-count" id="licenceTotalCount">0 licences</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Licence</th><th>Expiry Date</th><th>Status</th><th>File</th><th></th></tr></thead>
+        <tbody id="licenceBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+
+<section id="compliance" class="page">
+  <div class="top">
+    <div>
+      <h1>Compliance</h1>
+      <div class="sub">Track internal compliance events, deadlines and responsibility.</div>
+    </div>
+    <div class="pill">Event Tracker</div>
+  </div>
+
+  <div class="compliance-stats">
+    <div class="compliance-stat"><span class="metric-label">Pending</span><b id="cPending">0</b></div>
+    <div class="compliance-stat"><span class="metric-label">Due in 7 Days</span><b id="cDueSoon">0</b></div>
+    <div class="compliance-stat"><span class="metric-label">Overdue</span><b id="cOverdue">0</b></div>
+    <div class="compliance-stat"><span class="metric-label">Completed</span><b id="cCompleted">0</b></div>
+  </div>
+
+  <div class="card">
+    <strong>Add Compliance Event</strong>
+    <div class="sub">Only dates entered here or uploaded from Excel are tracked.</div>
+
+    <div class="compliance-form" style="margin-top:14px">
+      <div class="field">
+        <label>Event / Task</label>
+        <input id="cTask" placeholder="e.g. Equipment calibration follow-up">
+      </div>
+      <div class="field">
+        <label>Compliance Area</label>
+        <select id="cArea">
+          <option>Safety</option>
+          <option>Equipment</option>
+          <option>Training</option>
+          <option>Documentation</option>
+          <option>Quality</option>
+          <option>Licensing</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Due Date</label>
+        <input id="cDue" type="date">
+      </div>
+      <div class="field">
+        <label>Priority</label>
+        <select id="cPriority">
+          <option>Low</option>
+          <option selected>Medium</option>
+          <option>High</option>
+          <option>Critical</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Status</label>
+        <select id="cStatus">
+          <option>Pending</option>
+          <option>In Progress</option>
+          <option>Completed</option>
+        </select>
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Remarks</label>
+        <textarea id="cRemarks" placeholder="Optional note"></textarea>
+      </div>
+    </div>
+
+    <div class="compliance-actions">
+      <button class="btn" id="cAddBtn">Add Event</button>
+      <span id="cAddMsg" class="sub" style="align-self:center"></span>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <strong>Import Compliance Events</strong>
+    <div class="sub">Bulk upload the same event/task structure from Excel.</div>
+
+    <div class="compliance-upload">
+      <div><strong>Compliance Excel</strong></div>
+      <div class="sub">Columns: Event / Task, Compliance Area, Due Date, Priority, Status, Remarks.</div>
+      <div class="compliance-upload-actions">
+        <button class="btn secondary" id="cUploadBtn">Upload Excel</button>
+        <a class="btn secondary" href="/compliance-event-template.xlsx" download style="text-decoration:none">Download Template</a>
+        <input id="cFile" type="file" accept=".xlsx,.xls,.csv" style="display:none">
+      </div>
+      <div id="cImportMsg" class="sub" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="reminder-head">
+      <div>
+        <strong>Compliance Task List</strong>
+        <div class="sub">Shared across both phones through the same database.</div>
+      </div>
+      <select id="cFilter" style="border:1px solid var(--line);border-radius:9px;padding:8px 10px">
+        <option value="all">All</option>
+        <option value="Pending">Pending</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Completed">Completed</option>
+        <option value="Overdue">Overdue</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Event / Task</th><th>Area</th><th>Due</th><th>Priority</th><th>Status</th><th>Remarks</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="complianceBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<script>
+const STOCK={"Paracetamol": [["PARA AMINO PHENOL", 3000, 0, 0], ["ACETIC ANHYDRIDE", 14874, 0, 19760], ["SODA ASH", 7600, 0, 0], ["ACTIVATED CARBON", 850, 0, 830], ["HYDRO", 550, 0, 600], ["SODIUM BY CARB (SBC)", 200, 0, 330], ["COMMON SALT", 2750, 0, 0], ["EDTA", 0, 0, 0], ["H.S.O", 1000, 0, 0], ["ML", 641300, 0, 0], ["PCM IP 50 KG (30\"X45\")", 2265, 0, 4072], ["PCM BP 25 KGS (24\"X36\")", 6665, 0, 2710], ["PCM IP (24\"X40\") 50 KG", 2078, 0, 2268], ["PCM CRYS IP (20\"X30\")", 0, 0, 0], ["PCM BP (30\"X40\")", 1057, 0, 0], ["PCM CRYS BP (20\"X30\")", 0, 0, 0], ["DRUMS", 571, 0, 0], ["PCM IP (24\"X40\") 25 KG", 164, 0, 0]], "DFS": [["2,6 DCP", 19750], ["SMO (100%)", 14516], ["MMCA", 3250], ["ANILINE OIL", 35240], ["ETHYL ACETATE", 0], ["CAC", 13750], ["ALUM CHLORIDE", 21075], ["CAUSTIC LYE (100%)", 83167], ["HYDRO", 370], ["ACTIVATED CARBON", 965], ["DFS IP BAG (22\"X32\")", 2807], ["HDPE DRUMS 25 KG", 58], ["CS FLAKES", 0], ["ETHYL DRUM", 320], ["CS FLAKES (Bag)", 1350], ["INDOLINONE", 0]], "NMS": [["DMA", 0], ["OPA", 320], ["MSC", 0], ["HCL", 0], ["CS LYE", 0], ["EDTA", 182.5], ["EDC", 0], ["NITRIC ACID", 5292], ["SODIUM NITRITE", 43], ["ACETIC ACID", 0], ["LIGHT SODA ASH", 0], ["ACETONE", 0], ["ACTIVATED CARBON", 0], ["NMS Bag", 1760], ["TOLUENE", 0]], "Aceclofenac": [["TBA", 0], ["FORMIC ACID 85%", 250], ["TBAB", 85], ["SODIUM SULPHATE", 0], ["ACF BAG", 836], ["CAC", 0], ["DMA", 0], ["TOLUENE", 0], ["CS LYE", 0], ["LIGHT SODA ASH", 0], ["TOLUENE TANKER", 0], ["TBCA", 0], ["EDTA", 0]], "DFK": [["HYDRO", 0], ["CARBON", 0], ["POTASH", 2475], ["DFK BAG", 640]], "Chlorzoxazone": [["4 CAP", 18300], ["HCL", 38745], ["HYDRO", 120], ["CS LYE", 0], ["UREA", 9540], ["ACTIVATED CARBON", 1385], ["BAG CZX", 440], ["TOLUENE", 0], ["ETHYL ACETATE", 0], ["CS FLAKES", 0]], "Vinyl Sulphone": [["ACETANILIDE", 0], ["CSA", 0], ["CS LYE", 5664], ["SODIUM SULPHATE", 0], ["H2SO4", 16900], ["ETHYLENE OXIDE", 1725], ["SBS", 0]]};
+const FINISHED=[["PARACETAMOL PPPL", 54525, 13000, 45500, 0, 14000, 67525], ["PARACETAMOL (SEL)NEW", 42500, 0, 13000, 0, 17000, 42500], ["PARACETAMOL (SEL)OLD", 0, 0, 0, 0, 0, 0], ["TOTAL PARACETAMOL", 97025, 13000, 58500, 0, 31000, 110025], ["DICLOFENAC SOD", 38950, 2275, 15925, 0, 0, 41225], ["DICLOFENAC P.OTT", 3675, 0, 0, 0, 0, 3675], ["NIMESULIDE", 0, 0, 0, 0, 0, 0], ["ACECLOFENAC", 0, 0, 0, 0, 0, 0], ["H-ACID", 0, 0, 0, 0, 0, 0], ["CHLORZOXAZONE", 3225, 500, 3000, 0, 1000, 3725], ["VINYL SULPHONE", 0, 0, 0, 0, 0, 0]];
+const POS=[["Para Products Pvt Ltd", "IOL CHEMICALS", "2026-27/PPPL/RM/035", "15.06.2026", "AA", 80000, 0, 80000, "80/+"], ["Sara Exports Ltd", "Prerana Chemical", "2025-26/SEL/RM/861", "26.02.2026", "4CAP", 10000, 7000, 3000, "427/++"], ["Sara Exports Ltd", "ATUL LTD", "2026-2027/SEL/RM/168", "15.07.2026", "2,6 DCP", 100000, 32000, 68000, "130/+"], ["Sara Exports Ltd", "IOL CHEMICALS", "2026-2027/SEL/RM/128", "15.06.2026", "AA", 100000, 59960, 40040, "80/+"], ["Sara Exports Ltd", "RAJENDRA CHEMICALS", "2026-2027/SEL/RM/169", "15.07.2026", "ALCL3", 70000, 35000, 35000, "75/+"], ["Sara Exports Ltd", "RAJENDRA CHEMICALS", "2026-2027/SEL/RM/170", "15.07.2026", "CSL", 200000, 100978, 99022, "40/+"], ["Sara Exports Ltd", "RD INDUSTRIES", "2026-27/SEL/RM/211", "31.07.2026", "A. CARBON", 4000, 0, 4000, "120/+"], ["Sara Exports Ltd", "MARUDHARA POLY", "2026-2027/SEL/PM/194", "24.07.2026", "CZX", 4000, 0, 4000, "168/+"], ["Sara Exports Ltd", "NEW INDIA ACID", "2026-2027/SEL/RM/224", "06.08.2026", "MMCA", 10000, 0, 10000, "115/+"], ["Sara Exports Ltd", "JAGRITI PLASTICS", "2026-2027/SEL/RM/225", "07.08.2026", "Toluene", 344, 0, 344, "145/++"], ["Sara Exports Ltd", "MARUDHARA POLY", "2026-2027/SEL/PM/195", "24.07.2026", "DFS", 4000, 0, 4000, "168/+"], ["Sara Exports Ltd", "MOHAN POLYFAB", "2026-2027/SEL/RM/176", "18.07.2026", "4 CAP", 20000, 5000, 15000, "480/++"]];
+const TRANSIT=[["SARA EXPORTS LTD", "2,6 DCP", "16 MT", "SEL"]];
+
+
+// ---------------- Shared API ----------------
+const api = async (url, options={}) => {
+  const res = await fetch(url, {
+    headers: {'Content-Type':'application/json', ...(options.headers||{})},
+    ...options
+  });
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+};
+
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{
+  const target=document.getElementById(b.dataset.page);
+  if(!target) return;
+  document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  target.classList.add('active');
+});
+
+document.querySelectorAll('#stockTabs button').forEach(b=>b.onclick=()=>{
+  const target=document.getElementById(b.dataset.stock);
+  if(!target) return;
+  document.querySelectorAll('#stockTabs button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.stock-panel').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  target.classList.add('active');
+});
+
+function n(v){return new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(v)}
+function esc(v){return String(v).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+
+const productNames=Object.keys(STOCK);
+const tabs=document.getElementById('productTabs');
+const panels=document.getElementById('productPanels');
+
+productNames.forEach((name,i)=>{
+  const btn=document.createElement('button');
+  btn.textContent=name; btn.dataset.product=name; if(i===0) btn.classList.add('active'); tabs.appendChild(btn);
+
+  const div=document.createElement('div');
+  div.className='product-panel'+(i===0?' active':'');
+  div.dataset.productPanel=name;
+  let table='';
+  if(name==='Paracetamol'){
+    table=`<div class="table-wrap"><table><thead><tr><th>Product Name</th><th>PPPL</th><th>SEL Old</th><th>SEL New</th></tr></thead><tbody>`+
+      STOCK[name].map(r=>`<tr><td>${esc(r[0])}</td><td>${n(r[1])}</td><td>${n(r[2])}</td><td>${n(r[3])}</td></tr>`).join('')+
+      `</tbody></table></div>`;
+  } else {
+    table=`<div class="table-wrap"><table><thead><tr><th>Product Name</th><th>Qty</th></tr></thead><tbody>`+
+      STOCK[name].map(r=>`<tr><td>${esc(r[0])}</td><td>${n(r[1])}</td></tr>`).join('')+
+      `</tbody></table></div>`;
+  }
+  div.innerHTML=table; panels.appendChild(div);
+});
+
+tabs.addEventListener('click',e=>{
+  if(!e.target.matches('button'))return;
+  tabs.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.product-panel').forEach(x=>x.classList.remove('active'));
+  e.target.classList.add('active');
+  document.querySelector(`[data-product-panel="${CSS.escape(e.target.dataset.product)}"]`).classList.add('active');
+  document.getElementById('rawSearch').value='';
+  filterRaw();
+});
+
+document.getElementById('finishedBody').innerHTML=FINISHED.map(r=>
+  `<tr><td>${esc(r[0])}</td><td>${n(r[1])}</td><td>${n(r[2])}</td><td>${n(r[3])}</td><td>${n(r[4])}</td><td>${n(r[5])}</td><td><b>${n(r[6])}</b></td></tr>`
+).join('');
+
+document.getElementById('poBody').innerHTML=POS.map(r=>
+  `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${n(r[5])}</td><td>${n(r[6])}</td><td><b>${n(r[7])}</b></td><td>${esc(r[8])}</td></tr>`
+).join('');
+
+document.getElementById('transitBody').innerHTML=TRANSIT.map(r=>
+  `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`
+).join('');
+
+function filterRaw(){
+ const q=document.getElementById('rawSearch').value.toLowerCase();
+ document.querySelectorAll('.product-panel.active tbody tr').forEach(tr=>tr.style.display=tr.innerText.toLowerCase().includes(q)?'':'none');
+}
+document.getElementById('rawSearch').addEventListener('input',filterRaw);
+document.getElementById('poSearch').addEventListener('input',e=>{
+ const q=e.target.value.toLowerCase();
+ document.querySelectorAll('#poTable tbody tr').forEach(tr=>tr.style.display=tr.innerText.toLowerCase().includes(q)?'':'none');
+});
+
+const drop=document.getElementById('drop'), file=document.getElementById('file');
+drop.onclick=()=>file.click();
+file.onchange=async e=>{
+ const f=e.target.files[0]; if(!f)return;
+ document.getElementById('filemeta').textContent=f.name+' · '+Math.round(f.size/1024)+' KB';
+ const msg=document.getElementById('uploadMsg');
+ try{
+   if(typeof XLSX==='undefined') throw new Error('Excel reader did not load.');
+   const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+   msg.innerHTML=`<span class="badge">File read successfully</span> &nbsp; ${wb.SheetNames.length} sheet(s): ${wb.SheetNames.map(esc).join(', ')}`;
+ }catch(err){
+   msg.textContent='Could not read file: '+err.message;
+ }
+};
+
+// ---------------- Reminders (shared across phones) ----------------
+let peopleCache = {};
+let reminderCache = [];
+
+function toLocalDateString(d){
+  const y=d.getFullYear();
+  const m=String(d.getMonth()+1).padStart(2,'0');
+  const day=String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+
+async function loadPeople(){
+  try {
+    const data = await api('/api/people');
+    peopleCache = Object.fromEntries((data.people||[]).map(p=>[p.person,p.phone||'']));
+  } catch(e) {
+    peopleCache = {};
+  }
+
+  const sel=document.getElementById('rPerson');
+  const current=sel.value;
+  const defaults=['Purchase Manager','Factory Manager','Production Manager','Store Manager','Accounts / Admin'];
+  const names=[...new Set([...defaults,...Object.keys(peopleCache)])];
+
+  sel.innerHTML='<option value="">Choose person</option>'+
+    names.map(x=>`<option>${esc(x)}</option>`).join('')+
+    '<option value="__custom">+ Add another person</option>';
+
+  if(names.includes(current)) sel.value=current;
+}
+
+document.getElementById('rPerson').addEventListener('change',async e=>{
+  if(e.target.value==='__custom'){
+    const name=prompt('Person / role name:');
+    if(!name){ e.target.value=''; return; }
+    peopleCache[name]='';
+    await loadPeople();
+    document.getElementById('rPerson').value=name;
+    document.getElementById('rPhone').value='';
+    return;
+  }
+  document.getElementById('rPhone').value=peopleCache[e.target.value]||'';
+});
+
+document.getElementById('savePersonBtn').addEventListener('click',async ()=>{
+  const person=document.getElementById('rPerson').value;
+  const phone=document.getElementById('rPhone').value.trim();
+
+  if(!person || !phone){
+    alert('Choose a person and enter their WhatsApp number.');
+    return;
+  }
+
+  try{
+    await api('/api/people',{method:'POST',body:JSON.stringify({person,phone})});
+    peopleCache[person]=phone;
+    alert('Person and WhatsApp number saved for both phones.');
+  }catch(e){
+    alert(e.message);
+  }
+});
+
+if(!document.getElementById('rDueDate').value){
+  document.getElementById('rDueDate').value=toLocalDateString(new Date());
+}
+
+document.getElementById('addReminderBtn').addEventListener('click',async ()=>{
+  const person=document.getElementById('rPerson').value;
+  const phone=document.getElementById('rPhone').value.trim();
+  const due=document.getElementById('rDueDate').value;
+  const time=document.getElementById('rTime').value || '09:00';
+  const task=document.getElementById('rTask').value.trim();
+
+  if(!person || !task || !due){
+    alert('Add the responsible person, task and due date.');
+    return;
+  }
+
+  try{
+    if(phone){
+      await api('/api/people',{method:'POST',body:JSON.stringify({person,phone})});
+      peopleCache[person]=phone;
+    }
+
+    await api('/api/tasks',{
+      method:'POST',
+      body:JSON.stringify({task,person,phone,due,time})
+    });
+
+    document.getElementById('rTask').value='';
+    await renderTasks();
+  }catch(e){
+    alert(e.message);
+  }
+});
+
+document.getElementById('taskFilter').addEventListener('change',renderTasks);
+
+function prettyDate(s){
+  if(!s) return '—';
+  const d=new Date(String(s).slice(0,10)+'T00:00:00');
+  return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+}
+
+function whatsappLink(t){
+  const digits=String(t.phone||'').replace(/\D/g,'');
+  if(!digits) return '';
+  const text=`Globus Reminder\n\n${t.task}\n\nDue: ${prettyDate(t.due_date || t.due)}\nResponsible: ${t.person}\n\nPlease confirm once completed.`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+window.toggleTask=async function(id,status){
+  try{
+    await api('/api/tasks?id='+encodeURIComponent(id),{
+      method:'PATCH',
+      body:JSON.stringify({status:status==='done'?'pending':'done'})
+    });
+    await renderTasks();
+  }catch(e){
+    alert(e.message);
+  }
+};
+
+window.deleteTask=async function(id){
+  if(!confirm('Delete this reminder?')) return;
+  try{
+    await api('/api/tasks?id='+encodeURIComponent(id),{method:'DELETE'});
+    await renderTasks();
+  }catch(e){
+    alert(e.message);
+  }
+};
+
+window.sendWhatsApp=function(id){
+  const t=reminderCache.find(x=>String(x.id)===String(id));
+  if(!t) return;
+  if(!t.phone){
+    alert('No WhatsApp number is saved for this person.');
+    return;
+  }
+  window.open(whatsappLink(t),'_blank');
+};
+
+async function renderTasks(){
+  let tasks=[];
+
+  try{
+    const data=await api('/api/tasks');
+    tasks=data.tasks||[];
+    reminderCache=tasks;
+  }catch(e){
+    document.getElementById('taskList').innerHTML=
+      '<div class="empty-state">Could not load shared reminders. Check the database connection.</div>';
+    return;
+  }
+
+  const filter=document.getElementById('taskFilter').value;
+  const shown=tasks.filter(t=>filter==='all'||t.status===filter);
+  const today=toLocalDateString(new Date());
+
+  document.getElementById('pendingCount').textContent=
+    tasks.filter(t=>t.status==='pending').length;
+  document.getElementById('todayCount').textContent=
+    tasks.filter(t=>t.status==='pending'&&String(t.due_date).slice(0,10)===today).length;
+  document.getElementById('doneCount').textContent=
+    tasks.filter(t=>t.status==='done').length;
+
+  const list=document.getElementById('taskList');
+
+  if(!shown.length){
+    list.innerHTML='<div class="empty-state">No reminders in this view.</div>';
+    return;
+  }
+
+  list.innerHTML=shown.map(t=>`
+    <div class="task-card ${t.status==='done'?'done':''}">
+      <div>
+        <div class="task-title">${esc(t.task)}</div>
+        <div class="task-meta">
+          ${esc(t.person)} · Due ${prettyDate(t.due_date)} · WhatsApp reminder ${esc(String(t.reminder_time||'09:00').slice(0,5))}
+          ${t.phone ? ' · '+esc(t.phone) : ' · No number saved'}
+        </div>
+      </div>
+      <div class="task-actions">
+        <button class="mini-btn whatsapp" onclick="sendWhatsApp('${t.id}')">WhatsApp Now</button>
+        <button class="mini-btn primary" onclick="toggleTask('${t.id}','${t.status}')">${t.status==='done'?'Reopen':'Mark Done'}</button>
+        <button class="mini-btn" onclick="deleteTask('${t.id}')">Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+loadPeople();
+renderTasks();
+setInterval(renderTasks,15000);
+
+// ---------------- Payments ----------------
+let outstandingCache=[];
+
+document.querySelectorAll('.pay-tab').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.pay-tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.pay-pane').forEach(x=>x.classList.remove('active'));
+    btn.classList.add('active');
+    const pane=document.getElementById('pay-'+btn.dataset.paytab);
+    if(pane) pane.classList.add('active');
+  });
+});
+
+document.querySelectorAll('.outstanding-tab').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.outstanding-tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.outstanding-pane').forEach(x=>x.classList.remove('active'));
+    btn.classList.add('active');
+    const pane=document.getElementById('outstanding-'+btn.dataset.otype);
+    if(pane) pane.classList.add('active');
+  });
+});
+
+function moneyINR(v){
+  const n=Number(v||0);
+  return '₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
+}
+
+function isoDate(v){
+  if(v instanceof Date){
+    return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+  }
+  if(typeof v==='number' && typeof XLSX!=='undefined'){
+    const p=XLSX.SSF.parse_date_code(v);
+    if(p) return `${p.y}-${String(p.m).padStart(2,'0')}-${String(p.d).padStart(2,'0')}`;
+  }
+  const s=String(v||'').trim();
+  if(!s) return '';
+  const m=s.match(/^(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{2}|\d{4})$/);
+  if(m){
+    let y=Number(m[3]); if(y<100) y+=2000;
+    return `${y}-${String(Number(m[2])).padStart(2,'0')}-${String(Number(m[1])).padStart(2,'0')}`;
+  }
+  const d=new Date(s);
+  if(!Number.isNaN(d.getTime())){
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+  return '';
+}
+
+async function loadOutstanding(){
+  try{
+    const data=await api('/api/outstanding');
+    outstandingCache=data.rows||[];
+    renderOutstanding('debtor');
+    renderOutstanding('creditor');
+    renderDashboardAttention();
+  }catch(e){
+    document.getElementById('debtorBody').innerHTML='<tr><td colspan="5">Could not load outstanding data.</td></tr>';
+    document.getElementById('creditorBody').innerHTML='<tr><td colspan="5">Could not load outstanding data.</td></tr>';
+  }
+}
+
+function renderOutstanding(type){
+  const rows=outstandingCache.filter(r=>r.entry_type===type);
+  const body=document.getElementById(type+'Body');
+
+  if(!rows.length){
+    body.innerHTML='<tr><td colspan="5" class="muted">No entries.</td></tr>';
+    return;
+  }
+
+  body.innerHTML=rows.map(r=>`<tr>
+    <td>${r.entry_date ? prettyDate(String(r.entry_date).slice(0,10)) : '—'}</td>
+    <td>${esc(r.bill_number||'—')}</td>
+    <td>${esc(r.party_name||'')}</td>
+    <td>${moneyINR(r.amount)}</td>
+    <td><button class="mini-btn" onclick="deleteOutstanding('${r.id}')">Delete</button></td>
+  </tr>`).join('');
+}
+
+async function addOutstanding(type){
+  const payload={
+    entry_type:type,
+    entry_date:document.getElementById(type+'Date').value,
+    bill_number:document.getElementById(type+'Bill').value.trim(),
+    party_name:document.getElementById(type+'Party').value.trim(),
+    amount:document.getElementById(type+'Amount').value
+  };
+
+  if(!payload.entry_date||!payload.bill_number||!payload.party_name||payload.amount===''){
+    alert('Add Date, Bill Number, Party Name and Amount.');
+    return;
+  }
+
+  try{
+    await api('/api/outstanding',{method:'POST',body:JSON.stringify(payload)});
+    document.getElementById(type+'Bill').value='';
+    document.getElementById(type+'Party').value='';
+    document.getElementById(type+'Amount').value='';
+    await loadOutstanding();
+  }catch(e){ alert(e.message); }
+}
+
+document.getElementById('addDebtorBtn').addEventListener('click',()=>addOutstanding('debtor'));
+document.getElementById('addCreditorBtn').addEventListener('click',()=>addOutstanding('creditor'));
+
+window.deleteOutstanding=async function(id){
+  if(!confirm('Delete this outstanding entry?')) return;
+  try{
+    await api('/api/outstanding?id='+encodeURIComponent(id),{method:'DELETE'});
+    await loadOutstanding();
+  }catch(e){ alert(e.message); }
+};
+
+const todayPay=toLocalDateString(new Date());
+document.getElementById('debtorDate').value=todayPay;
+document.getElementById('creditorDate').value=todayPay;
+
+function parseOfficeOutstandingWorkbook(workbook){
+  const wanted=['PPPL','SARA','ACID'];
+  const imported=[];
+
+  function numberOrNull(v){
+    if(typeof v==='number' && Number.isFinite(v)) return v;
+    const n=Number(String(v??'').replace(/[,₹()\s]/g,''));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function isBlank(v){ return v===null || v===undefined || String(v).trim()===''; }
+
+  wanted.forEach(sheetName=>{
+    if(!workbook.Sheets[sheetName]) return;
+
+    const sara=sheetName==='SARA';
+    const ws=workbook.Sheets[sheetName];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});
+
+    const b=1, date=2, bill=sara?4:3, amount=sara?7:6, due=sara?9:8, balance=sara?14:13;
+    const reportTitle=String(rows?.[1]?.[1]||'');
+    const reportMatch=reportTitle.match(/(\d{1,2}[.\-/]\d{1,2}[.\-/](?:\d{2}|\d{4}))/);
+    const sheetReportDate=reportMatch ? isoDate(reportMatch[1]) : null;
+    let group=null;
+    const groups=[];
+
+    function finishGroup(){
+      if(group && (group.header || group.rows.length)) groups.push(group);
+      group=null;
+    }
+
+    for(let i=3;i<rows.length;i++){
+      const row=[...(rows[i]||[])];
+      while(row.length<16) row.push(null);
+
+      const bval=String(row[b]??'').trim();
+      const dval=String(row[date]??'').trim();
+      const billVal=row[bill];
+      const amountVal=numberOrNull(row[amount]);
+      const balanceVal=numberOrNull(row[balance]);
+
+      const headerRow=bval && !dval && isBlank(billVal) && amountVal===null;
+      if(headerRow){
+        finishGroup();
+        group={header:bval,rows:[],balance:balanceVal};
+        continue;
+      }
+
+      if(!group) group={header:null,rows:[],balance:null};
+
+      const totalRow=!bval && balanceVal!==null;
+      if(totalRow){
+        group.balance=balanceVal;
+        finishGroup();
+        continue;
+      }
+
+      if(bval || dval || !isBlank(billVal) || amountVal!==null){
+        group.rows.push(row);
+      }
+    }
+    finishGroup();
+
+    groups.forEach(g=>{
+      const bal=Number(g.balance);
+      if(!Number.isFinite(bal) || Math.abs(bal)<0.005) return;
+
+      if(bal<0){
+        imported.push({
+          entry_type:'creditor',
+          entry_date:null,
+          bill_number:'',
+          party_name:g.header || 'Credit Balance',
+          amount:Math.abs(bal),
+          source_sheet:sheetName,
+          due_date:null,
+          group_balance:bal,
+          source_report_date:sheetReportDate
+        });
+        return;
+      }
+
+      let foundBill=false;
+
+      g.rows.forEach(row=>{
+        const bval=String(row[b]??'').trim();
+        const dval=String(row[date]??'').trim();
+        const skip=dval.toUpperCase().replace(/\s/g,'');
+        const billVal=row[bill];
+        const amountVal=numberOrNull(row[amount]);
+
+        if(['TCS','TDS','TCS/TDS'].includes(skip)) return;
+        if(isBlank(billVal) || !dval || amountVal===null || amountVal<=0) return;
+
+        let party=g.header || bval || 'Unknown';
+        const upper=bval.toUpperCase();
+        if(bval && !upper.startsWith('SELF') && !upper.startsWith('UNIT') && !upper.startsWith('SITE') && !upper.startsWith('PLANT')){
+          party=bval;
+        }
+
+        imported.push({
+          entry_type:'debtor',
+          entry_date:isoDate(row[date]) || null,
+          bill_number:String(billVal).trim(),
+          party_name:party,
+          amount:amountVal,
+          source_sheet:sheetName,
+          due_date:isoDate(row[due]) || null,
+          group_balance:bal,
+          source_report_date:sheetReportDate
+        });
+        foundBill=true;
+      });
+
+      if(!foundBill){
+        imported.push({
+          entry_type:'debtor',
+          entry_date:null,
+          bill_number:'',
+          party_name:g.header || 'Outstanding',
+          amount:bal,
+          source_sheet:sheetName,
+          due_date:null,
+          group_balance:bal,
+          source_report_date:sheetReportDate
+        });
+      }
+    });
+  });
+
+  return imported;
+}
+
+document.getElementById('outstandingUploadBtn').addEventListener('click',()=>{
+  document.getElementById('outstandingFile').click();
+});
+
+document.getElementById('outstandingFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];
+  if(!f) return;
+  const msg=document.getElementById('outstandingUploadMsg');
+
+  try{
+    if(typeof XLSX==='undefined') throw new Error('Excel reader did not load.');
+    const workbook=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+    const imports=parseOfficeOutstandingWorkbook(workbook);
+
+    if(!imports.length){
+      throw new Error('No current PPPL, SARA or ACID outstanding rows were found.');
+    }
+
+    if(!confirm(`Replace the current outstanding list with ${imports.length} rows from ${f.name}?`)){
+      e.target.value='';
+      return;
+    }
+
+    await api('/api/outstanding',{
+      method:'POST',
+      body:JSON.stringify({replace:true,rows:imports})
+    });
+
+    msg.textContent=`Updated Party-wise Outstanding from ${f.name} · ${imports.length} rows loaded.`;
+    e.target.value='';
+    await loadOutstanding();
+  }catch(err){
+    msg.textContent='Could not import: '+err.message;
+  }
+});
+
+loadOutstanding();
+setInterval(loadOutstanding,15000);
+
+
+
+// ---------------- Licences ----------------
+let licencesCache=[];
+let selectedLicenceFile=null;
+
+function daysUntil(dateStr){
+  if(!dateStr) return null;
+  const a=new Date(toLocalDateString(new Date())+'T00:00:00');
+  const b=new Date(String(dateStr).slice(0,10)+'T00:00:00');
+  return Math.ceil((b-a)/(1000*60*60*24));
+}
+
+function licenceStatus(expiry){
+  const d=daysUntil(expiry);
+  if(d===null) return {label:'Unknown',cls:''};
+  if(d<0) return {label:'Expired',cls:'status-expired'};
+  if(d<=60) return {label:'Renew soon',cls:'status-renew'};
+  return {label:'Active',cls:'status-active'};
+}
+
+async function loadLicences(){
+  try{
+    const data=await api('/api/licences');
+    licencesCache=data.licences||[];
+    renderLicences();
+    renderDashboardAttention();
+  }catch(e){
+    document.getElementById('licenceBody').innerHTML='<tr><td colspan="5">Could not load licences.</td></tr>';
+  }
+}
+
+function renderLicences(){
+  document.getElementById('licenceTotalCount').textContent=
+    `${licencesCache.length} licence${licencesCache.length===1?'':'s'}`;
+
+  const body=document.getElementById('licenceBody');
+
+  if(!licencesCache.length){
+    body.innerHTML='<tr><td colspan="5" class="muted">No licences uploaded yet.</td></tr>';
+    return;
+  }
+
+  const rows=[...licencesCache].sort((a,b)=>String(a.expiry_date).localeCompare(String(b.expiry_date)));
+
+  body.innerHTML=rows.map(l=>{
+    const st=licenceStatus(l.expiry_date);
+    return `<tr>
+      <td><b>${esc(l.licence_name)}</b></td>
+      <td>${prettyDate(String(l.expiry_date).slice(0,10))}</td>
+      <td><span class="compliance-badge ${st.cls}">${st.label}</span></td>
+      <td>${l.file_name ? `<button class="mini-btn" onclick="openLicence('${l.id}')">Open ${esc(l.file_name)}</button>` : '—'}</td>
+      <td><button class="mini-btn" onclick="deleteLicence('${l.id}')">Delete</button></td>
+    </tr>`;
+  }).join('');
+}
+
+document.getElementById('licenceFileBox').addEventListener('click',()=>{
+  document.getElementById('licenceFile').click();
+});
+
+document.getElementById('licenceFile').addEventListener('change',e=>{
+  selectedLicenceFile=e.target.files[0]||null;
+  document.getElementById('licenceFileLabel').innerHTML=
+    selectedLicenceFile ? esc(selectedLicenceFile.name) : '<small>Choose PDF or image</small>';
+});
+
+function fileToBase64(file){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=()=>resolve(String(r.result).split(',')[1]||'');
+    r.onerror=reject;
+    r.readAsDataURL(file);
+  });
+}
+
+document.getElementById('addLicenceBtn').addEventListener('click',async()=>{
+  const name=document.getElementById('licenceName').value.trim();
+  const expiry=document.getElementById('licenceExpiry').value;
+
+  if(!name || !expiry){
+    alert('Add the licence name and expiry date.');
+    return;
+  }
+
+  if(selectedLicenceFile && selectedLicenceFile.size > 3*1024*1024){
+    alert('Please keep the licence file under 3 MB for this version.');
+    return;
+  }
+
+  try{
+    let file_data='', file_name='', file_type='';
+    if(selectedLicenceFile){
+      file_data=await fileToBase64(selectedLicenceFile);
+      file_name=selectedLicenceFile.name;
+      file_type=selectedLicenceFile.type || 'application/octet-stream';
+    }
+
+    await api('/api/licences',{
+      method:'POST',
+      body:JSON.stringify({
+        licence_name:name,
+        expiry_date:expiry,
+        file_name,
+        file_type,
+        file_data
+      })
+    });
+
+    document.getElementById('licenceName').value='';
+    document.getElementById('licenceExpiry').value='';
+    document.getElementById('licenceFile').value='';
+    selectedLicenceFile=null;
+    document.getElementById('licenceFileLabel').innerHTML='<small>Choose PDF or image</small>';
+
+    await loadLicences();
+  }catch(e){
+    alert(e.message);
+  }
+});
+
+window.openLicence=function(id){
+  const l=licencesCache.find(x=>String(x.id)===String(id));
+  if(l && l.preview_data){
+    window.open(l.preview_data,'_blank');
+    return;
+  }
+  window.open('/api/licence-file?id='+encodeURIComponent(id),'_blank');
+};
+
+window.deleteLicence=async function(id){
+  if(!confirm('Delete this licence record?')) return;
+  try{
+    await api('/api/licences?id='+encodeURIComponent(id),{method:'DELETE'});
+    await loadLicences();
+  }catch(e){
+    alert(e.message);
+  }
+};
+
+function renderDashboardAttention(){
+  const dashBills=document.getElementById('dashOutstandingBody');
+  const dashLic=document.getElementById('dashLicenceBody');
+  if(!dashBills || !dashLic) return;
+
+  const debtors=outstandingCache
+    .filter(r=>r.entry_type==='debtor' && r.bill_number)
+    .sort((a,b)=>{
+      const ad=a.due_date ? String(a.due_date).slice(0,10) : '9999-12-31';
+      const bd=b.due_date ? String(b.due_date).slice(0,10) : '9999-12-31';
+      return ad.localeCompare(bd);
+    });
+
+  document.getElementById('dashOutstandingCount').textContent=
+    `${debtors.length} bill${debtors.length===1?'':'s'}`;
+
+  if(!debtors.length){
+    dashBills.innerHTML='<tr><td colspan="4" class="muted">No outstanding bills loaded.</td></tr>';
+  }else{
+    dashBills.innerHTML=debtors.map(r=>`<tr>
+      <td>${esc(r.bill_number)}</td>
+      <td>${esc(r.party_name)}</td>
+      <td>${moneyINR(r.amount)}</td>
+      <td>${r.due_date ? prettyDate(String(r.due_date).slice(0,10)) : '—'}</td>
+    </tr>`).join('');
+  }
+
+  const renew=licencesCache
+    .filter(l=>{
+      const d=daysUntil(l.expiry_date);
+      return d!==null && d<=60;
+    })
+    .sort((a,b)=>String(a.expiry_date).localeCompare(String(b.expiry_date)));
+
+  document.getElementById('dashLicenceCount').textContent=String(renew.length);
+
+  if(!renew.length){
+    dashLic.innerHTML='<tr><td colspan="3" class="muted">No licences need renewal in the next 60 days.</td></tr>';
+  }else{
+    dashLic.innerHTML=renew.map(l=>{
+      const st=licenceStatus(l.expiry_date);
+      return `<tr>
+        <td>${esc(l.licence_name)}</td>
+        <td>${prettyDate(String(l.expiry_date).slice(0,10))}</td>
+        <td><span class="compliance-badge ${st.cls}">${st.label}</span></td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+loadLicences();
+setInterval(loadLicences,30000);
+
+
+
+// ---------------- Compliance ----------------
+let complianceCache=[];
+
+function complianceStatus(e){
+  if(e.status==='Completed') return 'Completed';
+  const today=toLocalDateString(new Date());
+  if(String(e.due_date).slice(0,10)<today) return 'Overdue';
+  return e.status || 'Pending';
+}
+
+async function loadCompliance(){
+  try{
+    const data=await api('/api/compliance');
+    complianceCache=data.events||[];
+    renderCompliance();
+  }catch(e){
+    document.getElementById('complianceBody').innerHTML=
+      '<tr><td colspan="7">Could not load compliance events.</td></tr>';
+  }
+}
+
+function renderCompliance(){
+  const today=new Date(toLocalDateString(new Date())+'T00:00:00');
+  const seven=new Date(today);
+  seven.setDate(seven.getDate()+7);
+
+  const statuses=complianceCache.map(complianceStatus);
+  document.getElementById('cPending').textContent=
+    statuses.filter(x=>x==='Pending'||x==='In Progress').length;
+  document.getElementById('cOverdue').textContent=
+    statuses.filter(x=>x==='Overdue').length;
+  document.getElementById('cCompleted').textContent=
+    statuses.filter(x=>x==='Completed').length;
+  document.getElementById('cDueSoon').textContent=
+    complianceCache.filter(e=>{
+      if(complianceStatus(e)==='Completed') return false;
+      const d=new Date(String(e.due_date).slice(0,10)+'T00:00:00');
+      return d>=today && d<=seven;
+    }).length;
+
+  const filter=document.getElementById('cFilter').value;
+  const shown=complianceCache.filter(e=>filter==='all'||complianceStatus(e)===filter);
+  const body=document.getElementById('complianceBody');
+
+  if(!shown.length){
+    body.innerHTML='<tr><td colspan="7" class="muted">No compliance events in this view.</td></tr>';
+    return;
+  }
+
+  body.innerHTML=shown.map(e=>{
+    const st=complianceStatus(e);
+    const cls=st==='Completed'?'completed':st==='Overdue'?'overdue':st==='In Progress'?'progress':'pending';
+    const pcls=e.priority==='Critical'?'priority-critical':e.priority==='High'?'priority-high':'';
+
+    return `<tr>
+      <td><b>${esc(e.event_task)}</b></td>
+      <td>${esc(e.compliance_area||'')}</td>
+      <td>${prettyDate(String(e.due_date).slice(0,10))}</td>
+      <td class="${pcls}">${esc(e.priority||'Medium')}</td>
+      <td><span class="compliance-badge ${cls}">${esc(st)}</span></td>
+      <td>${esc(e.remarks||'')}</td>
+      <td>
+        <button class="mini-btn primary compliance-update-btn" data-id="${esc(String(e.id))}" data-status="${esc(e.status||'Pending')}">Update</button>
+        <button class="mini-btn compliance-delete-btn" data-id="${esc(String(e.id))}">Delete</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+document.getElementById('cFilter').addEventListener('change',renderCompliance);
+
+document.getElementById('cAddBtn').addEventListener('click',async()=>{
+  const btn=document.getElementById('cAddBtn');
+  const msg=document.getElementById('cAddMsg');
+  const payload={
+    event_task:document.getElementById('cTask').value.trim(),
+    compliance_area:document.getElementById('cArea').value,
+    due_date:document.getElementById('cDue').value,
+    priority:document.getElementById('cPriority').value,
+    status:document.getElementById('cStatus').value,
+    remarks:document.getElementById('cRemarks').value.trim()
+  };
+
+  msg.textContent='';
+
+  if(!payload.event_task||!payload.due_date){
+    msg.textContent='Add the event/task and due date.';
+    return;
+  }
+
+  btn.disabled=true;
+  btn.textContent='Adding...';
+
+  try{
+    await api('/api/compliance',{method:'POST',body:JSON.stringify(payload)});
+    document.getElementById('cTask').value='';
+    document.getElementById('cRemarks').value='';
+    msg.textContent='Event added.';
+    await loadCompliance();
+  }catch(e){
+    msg.textContent='Could not add event: '+e.message;
+  }finally{
+    btn.disabled=false;
+    btn.textContent='Add Event';
+  }
+});
+
+async function updateComplianceStatus(id,current){
+  const states=['Pending','In Progress','Completed'];
+  const i=states.indexOf(current);
+  const next=states[(i+1)%states.length];
+
+  try{
+    await api('/api/compliance?id='+encodeURIComponent(id),{
+      method:'PATCH',
+      body:JSON.stringify({status:next})
+    });
+    await loadCompliance();
+  }catch(e){
+    alert('Could not update this compliance task: '+e.message);
+  }
+}
+
+async function removeComplianceEvent(id){
+  const before=[...complianceCache];
+  complianceCache=complianceCache.filter(x=>String(x.id)!==String(id));
+  renderCompliance();
+
+  try{
+    await api('/api/compliance',{
+      method:'POST',
+      body:JSON.stringify({action:'delete',id:String(id)})
+    });
+    await loadCompliance();
+  }catch(e){
+    complianceCache=before;
+    renderCompliance();
+    alert('Could not delete this compliance task: '+e.message);
+  }
+}
+
+document.getElementById('complianceBody').addEventListener('click',async e=>{
+  const deleteBtn=e.target.closest('.compliance-delete-btn');
+  if(deleteBtn){
+    e.preventDefault();
+    e.stopPropagation();
+    await removeComplianceEvent(deleteBtn.dataset.id);
+    return;
+  }
+
+  const updateBtn=e.target.closest('.compliance-update-btn');
+  if(updateBtn){
+    e.preventDefault();
+    e.stopPropagation();
+    await updateComplianceStatus(updateBtn.dataset.id,updateBtn.dataset.status);
+  }
+});
+
+document.getElementById('cDue').value=toLocalDateString(new Date());
+document.getElementById('cUploadBtn').addEventListener('click',()=>document.getElementById('cFile').click());
+
+document.getElementById('cFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];
+  if(!f) return;
+
+  const msg=document.getElementById('cImportMsg');
+
+  try{
+    if(typeof XLSX==='undefined') throw new Error('Excel reader did not load.');
+
+    const workbook=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+    const ws=workbook.Sheets[workbook.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{defval:'',raw:true});
+    if(!rows.length) throw new Error('No rows found.');
+
+    const norm=s=>String(s||'').trim().toLowerCase();
+    const headers=Object.keys(rows[0]);
+    const map=Object.fromEntries(headers.map(h=>[norm(h),h]));
+    const get=(r,name)=>r[map[norm(name)]];
+
+    const iso=v=>{
+      if(v instanceof Date){
+        return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+      }
+      if(typeof v==='number'){
+        const p=XLSX.SSF.parse_date_code(v);
+        if(p) return `${p.y}-${String(p.m).padStart(2,'0')}-${String(p.d).padStart(2,'0')}`;
+      }
+      const d=new Date(String(v||''));
+      if(!Number.isNaN(d.getTime())){
+        return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      }
+      return '';
+    };
+
+    const imported=[];
+
+    rows.forEach(r=>{
+      const task=String(get(r,'Event / Task')||'').trim();
+      const due=iso(get(r,'Due Date'));
+      if(!task||!due) return;
+
+      imported.push({
+        event_task:task,
+        compliance_area:String(get(r,'Compliance Area')||'Other'),
+        due_date:due,
+        priority:String(get(r,'Priority')||'Medium'),
+        status:String(get(r,'Status')||'Pending'),
+        remarks:String(get(r,'Remarks')||'')
+      });
+    });
+
+    if(!imported.length){
+      throw new Error('No valid event rows found.');
+    }
+
+    await api('/api/compliance',{
+      method:'POST',
+      body:JSON.stringify({events:imported})
+    });
+
+    msg.textContent=`Imported ${imported.length} compliance event${imported.length===1?'':'s'} from ${f.name}.`;
+    e.target.value='';
+    await loadCompliance();
+  }catch(err){
+    msg.textContent='Could not import: '+err.message;
+  }
+});
+
+loadCompliance();
+setInterval(loadCompliance,30000);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
